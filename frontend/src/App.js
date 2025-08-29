@@ -475,6 +475,8 @@ function App() {
   const [dashboardData, setDashboardData] = useState(null);
   const [showPolicyForm, setShowPolicyForm] = useState(false);
   const [editingPolicy, setEditingPolicy] = useState(null);
+  const [showPremiumHistory, setShowPremiumHistory] = useState(false);
+  const [selectedPolicy, setSelectedPolicy] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
