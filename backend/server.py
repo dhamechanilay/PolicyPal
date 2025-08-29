@@ -400,7 +400,7 @@ async def get_pending_notifications():
     # Get pending premiums
     pending_premiums = await db.premium_schedules.find({
         "payment_status": PaymentStatus.PENDING
-    }).to_list(1000)
+    }, {"_id": 0}).to_list(1000)
     
     for premium in pending_premiums:
         due_date = datetime.fromisoformat(premium["due_date"])
