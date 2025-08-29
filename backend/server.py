@@ -391,7 +391,7 @@ async def get_pending_notifications():
     now = datetime.now(timezone.utc)
     
     # Get notification preferences
-    prefs = await db.notification_preferences.find_one()
+    prefs = await db.notification_preferences.find_one({}, {"_id": 0})
     if not prefs:
         prefs = NotificationPreferences().dict()
     
