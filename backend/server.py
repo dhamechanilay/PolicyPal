@@ -280,6 +280,70 @@ async def get_dashboard():
         "payment_status": PaymentStatus.PENDING
     }).to_list(1000)
     
+    # Enhance policies with next payment information
+    enhanced_policies = []
+    for policy in policies:
+        policy_obj = Policy(**policy)
+        
+        # Get next unpaid premium for this policy
+        next_premium = await db.premium_schedules.find_one({
+            "policy_id": policy["id"],
+            "payment_status": PaymentStatus.PENDING,
+            "due_date": {"$gte": now.isoformat()}
+        }, sort=[("due_date", 1)])  # Get earliest unpaid premium
+        
+        # Get overdue premium for this policy (if any)
+        overdue_premium = await db.premium_schedules.find_one({
+            "policy_id": policy["id"],
+            "payment_status": PaymentStatus.PENDING,
+            "due_date": {"$lt": now.isoformat()}
+        }, sort=[("due_date", 1)])  # Get earliest overdue premium
+        
+        # Calculate payment status and dates
+        payment_info = {
+            "next_payment_date": None,
+            "next_payment_amount": None,
+            "grace_period_days": policy.get("grace_period_days", 30),
+            "absolute_deadline": None,
+            "days_until_due": None,
+            "days_until_deadline": None,
+            "payment_status": "current",  # current, due_soon, overdue, in_grace_period, lapsed
+            "is_in_grace_period": False
+        }
+        
+        current_premium = next_premium or overdue_premium
+        
+        if current_premium:
+            due_date = datetime.fromisoformat(current_premium["due_date"])
+            if due_date.tzinfo is None:
+                due_date = due_date.replace(tzinfo=timezone.utc)
+                
+            grace_period_end = due_date + timedelta(days=policy.get("grace_period_days", 30))
+            
+            payment_info.update({
+                "next_payment_date": current_premium["due_date"],
+                "next_payment_amount": current_premium["amount"],
+                "absolute_deadline": grace_period_end.isoformat(),
+                "days_until_due": (due_date - now).days,
+                "days_until_deadline": (grace_period_end - now).days
+            })
+            
+            # Determine payment status
+            if overdue_premium:
+                if now <= grace_period_end:
+                    payment_info["payment_status"] = "in_grace_period"
+                    payment_info["is_in_grace_period"] = True
+                else:
+                    payment_info["payment_status"] = "lapsed"
+            elif payment_info["days_until_due"] <= 7:
+                payment_info["payment_status"] = "due_soon"
+            else:
+                payment_info["payment_status"] = "current"
+        
+        # Add payment info to policy
+        enhanced_policy = {**policy, "payment_info": payment_info}
+        enhanced_policies.append(enhanced_policy)
+    
     # Calculate stats
     active_policies = [p for p in policies if p.get("status") == PolicyStatus.ACTIVE]
     lapsed_policies = [p for p in policies if p.get("status") == PolicyStatus.LAPSED]
@@ -294,7 +358,7 @@ async def get_dashboard():
         "overdue_premiums": len(overdue_premiums),
         "upcoming_payments": [PremiumSchedule(**p) for p in upcoming_premiums],
         "overdue_payments": [PremiumSchedule(**p) for p in overdue_premiums],
-        "policies": [Policy(**p) for p in policies]
+        "policies": enhanced_policies
     }
 
 # Notification Routes
