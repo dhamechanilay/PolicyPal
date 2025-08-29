@@ -328,8 +328,36 @@ const PolicyCard = ({ policy, onEdit, onDelete, onPaymentClick, onViewPremiums }
     }
   };
 
+  const getPaymentStatusColor = (paymentStatus) => {
+    switch (paymentStatus) {
+      case 'current': return 'bg-green-100 text-green-800 border-green-200';
+      case 'due_soon': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+      case 'in_grace_period': return 'bg-orange-100 text-orange-800 border-orange-200';
+      case 'lapsed': return 'bg-red-100 text-red-800 border-red-200';
+      default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    }
+  };
+
+  const getPaymentStatusIcon = (paymentStatus) => {
+    switch (paymentStatus) {
+      case 'current': return '✅';
+      case 'due_soon': return '⏰';
+      case 'in_grace_period': return '⚠️';
+      case 'lapsed': return '🚨';
+      default: return 'ℹ️';
+    }
+  };
+
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('en-IN');
+  };
+
+  const formatDateTime = (dateString) => {
+    const date = new Date(dateString);
+    return {
+      date: date.toLocaleDateString('en-IN'),
+      time: date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    };
   };
 
   const getDaysUntilEnd = (endDate) => {
@@ -341,6 +369,7 @@ const PolicyCard = ({ policy, onEdit, onDelete, onPaymentClick, onViewPremiums }
   };
 
   const daysUntilEnd = getDaysUntilEnd(policy.end_date);
+  const paymentInfo = policy.payment_info || {};
 
   return (
     <div className="bg-white rounded-lg shadow-md p-6 border-l-4 border-blue-500">
