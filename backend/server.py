@@ -98,24 +98,45 @@ class NotificationPreferences(BaseModel):
 
 # Helper functions
 def calculate_next_premium_dates(start_date: str, frequency: PremiumFrequency, end_date: str) -> List[str]:
-    """Calculate all premium due dates for a policy"""
+    """Calculate all premium due dates for a policy using proper date arithmetic"""
     start = datetime.fromisoformat(start_date)
     end = datetime.fromisoformat(end_date)
     
-    frequency_days = {
-        PremiumFrequency.MONTHLY: 30,
-        PremiumFrequency.QUARTERLY: 90,
-        PremiumFrequency.HALF_YEARLY: 180,
-        PremiumFrequency.YEARLY: 365
-    }
-    
-    days_interval = frequency_days[frequency]
     due_dates = []
     current_date = start
     
-    while current_date <= end:
+    while current_date < end:  # Changed <= to < to avoid extra premium at end date
         due_dates.append(current_date.isoformat())
-        current_date += timedelta(days=days_interval)
+        
+        # Use proper date arithmetic instead of fixed day intervals
+        if frequency == PremiumFrequency.MONTHLY:
+            # Add one month
+            if current_date.month == 12:
+                current_date = current_date.replace(year=current_date.year + 1, month=1)
+            else:
+                current_date = current_date.replace(month=current_date.month + 1)
+                
+        elif frequency == PremiumFrequency.QUARTERLY:
+            # Add three months
+            new_month = current_date.month + 3
+            new_year = current_date.year
+            if new_month > 12:
+                new_year += 1
+                new_month -= 12
+            current_date = current_date.replace(year=new_year, month=new_month)
+            
+        elif frequency == PremiumFrequency.HALF_YEARLY:
+            # Add six months
+            new_month = current_date.month + 6
+            new_year = current_date.year
+            if new_month > 12:
+                new_year += 1
+                new_month -= 12
+            current_date = current_date.replace(year=new_year, month=new_month)
+            
+        elif frequency == PremiumFrequency.YEARLY:
+            # Add one year
+            current_date = current_date.replace(year=current_date.year + 1)
     
     return due_dates
 
