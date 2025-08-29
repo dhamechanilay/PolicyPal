@@ -362,6 +362,143 @@ class PolicyPalTester:
         except Exception as e:
             self.log_result("notifications", "Get Pending Notifications", False, str(e))
 
+    def test_premium_tracking_bug(self):
+        """Test the specific bug reported by user: Premium tracking logic issue"""
+        print("\n🐛 Testing Premium Tracking Bug (User Report)...")
+        
+        # Create policy with exact scenario from user report
+        bug_policy_data = {
+            "policy_number": "BUG-TEST-2019",
+            "provider": "Test Insurance Company",
+            "start_date": "2019-05-24T00:00:00",  # Exact date from user report
+            "end_date": "2024-05-24T00:00:00",    # 5-year policy
+            "premium_frequency": "yearly",
+            "premium_amount": 25000.0,
+            "grace_period_days": 30,
+            "payment_portal_url": "https://test.com/payment"
+        }
+        
+        bug_policy_id = None
+        premium_ids = []
+        
+        try:
+            # Step 1: Create the policy
+            response = requests.post(f"{self.base_url}/policies", 
+                                   json=bug_policy_data, headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                policy = response.json()
+                bug_policy_id = policy["id"]
+                self.log_result("premium_management", "Bug Test - Create Historical Policy", True)
+            else:
+                self.log_result("premium_management", "Bug Test - Create Historical Policy", 
+                              False, f"Status: {response.status_code}")
+                return
+                
+            # Step 2: Get premium schedule for the policy
+            response = requests.get(f"{self.base_url}/policies/{bug_policy_id}/premiums", 
+                                  headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                premiums = response.json()
+                premium_ids = [p["id"] for p in premiums]
+                
+                # Verify premium schedule generation for historical dates
+                expected_premiums = 5  # 2019-2024 = 5 years
+                if len(premiums) == expected_premiums:
+                    self.log_result("premium_management", "Bug Test - Historical Premium Schedule Generation", True)
+                else:
+                    self.log_result("premium_management", "Bug Test - Historical Premium Schedule Generation", 
+                                  False, f"Expected {expected_premiums} premiums, got {len(premiums)}")
+                
+                # Check if premiums are properly dated
+                premium_dates = [p["due_date"] for p in premiums]
+                print(f"Generated premium dates: {premium_dates}")
+                
+            else:
+                self.log_result("premium_management", "Bug Test - Get Premium Schedule", 
+                              False, f"Status: {response.status_code}")
+                return
+            
+            # Step 3: Mark 6 premiums as paid (as per user report)
+            paid_count = 0
+            for i, premium_id in enumerate(premium_ids):
+                if i < 6:  # Pay first 6 premiums
+                    try:
+                        response = requests.put(f"{self.base_url}/premiums/{premium_id}/pay", 
+                                              headers=self.headers, timeout=10)
+                        if response.status_code == 200:
+                            paid_count += 1
+                        else:
+                            print(f"Failed to mark premium {i+1} as paid: {response.status_code}")
+                    except Exception as e:
+                        print(f"Error marking premium {i+1} as paid: {str(e)}")
+            
+            if paid_count == 6:
+                self.log_result("premium_management", "Bug Test - Mark 6 Premiums as Paid", True)
+            else:
+                self.log_result("premium_management", "Bug Test - Mark 6 Premiums as Paid", 
+                              False, f"Only marked {paid_count} premiums as paid")
+            
+            # Step 4: Check dashboard overdue calculation
+            response = requests.get(f"{self.base_url}/dashboard", headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                dashboard = response.json()
+                overdue_count = dashboard.get("overdue_premiums", 0)
+                overdue_payments = dashboard.get("overdue_payments", [])
+                
+                print(f"Dashboard shows {overdue_count} overdue premiums")
+                print(f"Overdue payments details: {len(overdue_payments)} items")
+                
+                # Filter overdue payments for our test policy
+                test_policy_overdue = [p for p in overdue_payments if p.get("policy_id") == bug_policy_id]
+                print(f"Overdue premiums for test policy: {len(test_policy_overdue)}")
+                
+                # The bug: User paid 6 premiums but app shows 7 overdue
+                # With a 5-year policy starting 2019-05-24, all premiums should be past due by now
+                # But since 6 are paid, there should be 0 overdue (if all 5 premiums are covered)
+                # OR maximum 1 overdue if there are more than 5 premiums generated
+                
+                # Check if paid premiums are properly excluded from overdue count
+                if len(test_policy_overdue) <= 1:  # Should be 0 or 1, not 7 as user reported
+                    self.log_result("premium_management", "Bug Test - Overdue Calculation Accuracy", True)
+                else:
+                    self.log_result("premium_management", "Bug Test - Overdue Calculation Accuracy", 
+                                  False, f"Expected ≤1 overdue premium, but got {len(test_policy_overdue)}")
+                
+                # Verify that paid premiums are not in overdue list
+                paid_premiums_in_overdue = 0
+                for overdue_payment in test_policy_overdue:
+                    # Check if this overdue premium was actually paid
+                    premium_response = requests.get(f"{self.base_url}/policies/{bug_policy_id}/premiums", 
+                                                  headers=self.headers, timeout=10)
+                    if premium_response.status_code == 200:
+                        all_premiums = premium_response.json()
+                        matching_premium = next((p for p in all_premiums if p["id"] == overdue_payment["id"]), None)
+                        if matching_premium and matching_premium["payment_status"] == "paid":
+                            paid_premiums_in_overdue += 1
+                
+                if paid_premiums_in_overdue == 0:
+                    self.log_result("premium_management", "Bug Test - Paid Premiums Excluded from Overdue", True)
+                else:
+                    self.log_result("premium_management", "Bug Test - Paid Premiums Excluded from Overdue", 
+                                  False, f"Found {paid_premiums_in_overdue} paid premiums in overdue list")
+                
+            else:
+                self.log_result("premium_management", "Bug Test - Dashboard Overdue Check", 
+                              False, f"Status: {response.status_code}")
+            
+        except Exception as e:
+            self.log_result("premium_management", "Bug Test - General Error", False, str(e))
+        
+        finally:
+            # Cleanup bug test policy
+            if bug_policy_id:
+                try:
+                    requests.delete(f"{self.base_url}/policies/{bug_policy_id}", 
+                                  headers=self.headers, timeout=10)
+                    print("✅ Bug test policy cleaned up")
+                except Exception as e:
+                    print(f"⚠️ Failed to cleanup bug test policy: {str(e)}")
+
     def cleanup_test_data(self):
         """Clean up test data"""
         print("\n🧹 Cleaning up test data...")
