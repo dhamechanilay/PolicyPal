@@ -278,7 +278,7 @@ async def get_dashboard():
     overdue_premiums = await db.premium_schedules.find({
         "due_date": {"$lt": now.isoformat()},
         "payment_status": PaymentStatus.PENDING
-    }).to_list(1000)
+    }, {"_id": 0}).to_list(1000)
     
     # Enhance policies with next payment information
     enhanced_policies = []
