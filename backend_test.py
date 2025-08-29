@@ -723,6 +723,10 @@ class PolicyPalTester:
         self.test_policy_crud_operations()
         self.test_premium_management()
         self.test_dashboard_api()
+        
+        # Run enhanced payment information tests
+        self.test_enhanced_payment_information()
+        
         self.test_notification_system()
         
         # Run the specific bug test
