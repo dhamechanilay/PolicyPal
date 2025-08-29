@@ -335,9 +335,14 @@ async def get_dashboard():
                     payment_info["is_in_grace_period"] = True
                 else:
                     payment_info["payment_status"] = "lapsed"
-            elif payment_info["days_until_due"] <= 7:
-                payment_info["payment_status"] = "due_soon"
+            elif next_premium:
+                # We have a future premium, check if it's due soon
+                if payment_info["days_until_due"] is not None and payment_info["days_until_due"] <= 7:
+                    payment_info["payment_status"] = "due_soon"
+                else:
+                    payment_info["payment_status"] = "current"
             else:
+                # No premiums found - policy might be completed or have no schedule
                 payment_info["payment_status"] = "current"
         
         # Add payment info to policy
