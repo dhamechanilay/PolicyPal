@@ -297,7 +297,7 @@ async def get_dashboard():
             "policy_id": policy["id"],
             "payment_status": PaymentStatus.PENDING,
             "due_date": {"$lt": now.isoformat()}
-        }, sort=[("due_date", 1)])  # Get earliest overdue premium
+        }, {"_id": 0}, sort=[("due_date", 1)])  # Get earliest overdue premium
         
         # Calculate payment status and dates
         payment_info = {
