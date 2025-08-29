@@ -1,0 +1,433 @@
+#!/usr/bin/env python3
+"""
+PolicyPal Backend API Test Suite
+Tests all backend APIs for the Policy Management & Premium Reminder system
+"""
+
+import requests
+import json
+import uuid
+from datetime import datetime, timedelta
+import time
+
+# Configuration
+BASE_URL = "https://policypal.preview.emergentagent.com/api"
+HEADERS = {"Content-Type": "application/json"}
+
+class PolicyPalTester:
+    def __init__(self):
+        self.base_url = BASE_URL
+        self.headers = HEADERS
+        self.test_policy_id = None
+        self.test_premium_id = None
+        self.results = {
+            "policy_crud": {"passed": 0, "failed": 0, "errors": []},
+            "premium_management": {"passed": 0, "failed": 0, "errors": []},
+            "dashboard": {"passed": 0, "failed": 0, "errors": []},
+            "notifications": {"passed": 0, "failed": 0, "errors": []}
+        }
+
+    def log_result(self, category, test_name, success, error_msg=None):
+        """Log test results"""
+        if success:
+            self.results[category]["passed"] += 1
+            print(f"✅ {test_name}")
+        else:
+            self.results[category]["failed"] += 1
+            self.results[category]["errors"].append(f"{test_name}: {error_msg}")
+            print(f"❌ {test_name}: {error_msg}")
+
+    def test_api_health(self):
+        """Test basic API connectivity"""
+        print("\n🔍 Testing API Health...")
+        try:
+            response = requests.get(f"{self.base_url}/", headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                print("✅ API is accessible")
+                return True
+            else:
+                print(f"❌ API health check failed: {response.status_code}")
+                return False
+        except Exception as e:
+            print(f"❌ API connection failed: {str(e)}")
+            return False
+
+    def test_policy_crud_operations(self):
+        """Test Policy CRUD operations"""
+        print("\n🏛️ Testing Policy CRUD Operations...")
+        
+        # Test 1: Create Policy
+        policy_data = {
+            "policy_number": "LIC-2025-001",
+            "provider": "Life Insurance Corporation of India",
+            "start_date": "2025-01-01T00:00:00",
+            "end_date": "2030-01-01T00:00:00",
+            "premium_frequency": "yearly",
+            "premium_amount": 50000.0,
+            "grace_period_days": 30,
+            "payment_portal_url": "https://licindia.in/payment"
+        }
+        
+        try:
+            response = requests.post(f"{self.base_url}/policies", 
+                                   json=policy_data, headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                policy = response.json()
+                self.test_policy_id = policy["id"]
+                self.log_result("policy_crud", "Create Policy", True)
+                
+                # Validate policy structure
+                required_fields = ["id", "policy_number", "provider", "status", "created_at"]
+                missing_fields = [field for field in required_fields if field not in policy]
+                if missing_fields:
+                    self.log_result("policy_crud", "Policy Structure Validation", 
+                                  False, f"Missing fields: {missing_fields}")
+                else:
+                    self.log_result("policy_crud", "Policy Structure Validation", True)
+            else:
+                self.log_result("policy_crud", "Create Policy", 
+                              False, f"Status: {response.status_code}, Response: {response.text}")
+        except Exception as e:
+            self.log_result("policy_crud", "Create Policy", False, str(e))
+
+        # Test 2: Get All Policies
+        try:
+            response = requests.get(f"{self.base_url}/policies", headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                policies = response.json()
+                if isinstance(policies, list) and len(policies) > 0:
+                    self.log_result("policy_crud", "Get All Policies", True)
+                else:
+                    self.log_result("policy_crud", "Get All Policies", 
+                                  False, "No policies returned or invalid format")
+            else:
+                self.log_result("policy_crud", "Get All Policies", 
+                              False, f"Status: {response.status_code}")
+        except Exception as e:
+            self.log_result("policy_crud", "Get All Policies", False, str(e))
+
+        # Test 3: Get Single Policy
+        if self.test_policy_id:
+            try:
+                response = requests.get(f"{self.base_url}/policies/{self.test_policy_id}", 
+                                      headers=self.headers, timeout=10)
+                if response.status_code == 200:
+                    policy = response.json()
+                    if policy["id"] == self.test_policy_id:
+                        self.log_result("policy_crud", "Get Single Policy", True)
+                    else:
+                        self.log_result("policy_crud", "Get Single Policy", 
+                                      False, "Policy ID mismatch")
+                else:
+                    self.log_result("policy_crud", "Get Single Policy", 
+                                  False, f"Status: {response.status_code}")
+            except Exception as e:
+                self.log_result("policy_crud", "Get Single Policy", False, str(e))
+
+        # Test 4: Update Policy
+        if self.test_policy_id:
+            update_data = {
+                "premium_amount": 55000.0,
+                "status": "active"
+            }
+            try:
+                response = requests.put(f"{self.base_url}/policies/{self.test_policy_id}", 
+                                      json=update_data, headers=self.headers, timeout=10)
+                if response.status_code == 200:
+                    updated_policy = response.json()
+                    if updated_policy["premium_amount"] == 55000.0:
+                        self.log_result("policy_crud", "Update Policy", True)
+                    else:
+                        self.log_result("policy_crud", "Update Policy", 
+                                      False, "Update not reflected")
+                else:
+                    self.log_result("policy_crud", "Update Policy", 
+                                  False, f"Status: {response.status_code}")
+            except Exception as e:
+                self.log_result("policy_crud", "Update Policy", False, str(e))
+
+        # Test 5: Get Policy Not Found
+        try:
+            fake_id = str(uuid.uuid4())
+            response = requests.get(f"{self.base_url}/policies/{fake_id}", 
+                                  headers=self.headers, timeout=10)
+            if response.status_code == 404:
+                self.log_result("policy_crud", "Policy Not Found Handling", True)
+            else:
+                self.log_result("policy_crud", "Policy Not Found Handling", 
+                              False, f"Expected 404, got {response.status_code}")
+        except Exception as e:
+            self.log_result("policy_crud", "Policy Not Found Handling", False, str(e))
+
+    def test_premium_management(self):
+        """Test Premium Schedule Management"""
+        print("\n💰 Testing Premium Management...")
+        
+        # Test 1: Get Policy Premiums
+        if self.test_policy_id:
+            try:
+                response = requests.get(f"{self.base_url}/policies/{self.test_policy_id}/premiums", 
+                                      headers=self.headers, timeout=10)
+                if response.status_code == 200:
+                    premiums = response.json()
+                    if isinstance(premiums, list) and len(premiums) > 0:
+                        self.test_premium_id = premiums[0]["id"]
+                        self.log_result("premium_management", "Get Policy Premiums", True)
+                        
+                        # Validate premium structure
+                        premium = premiums[0]
+                        required_fields = ["id", "policy_id", "due_date", "amount", "payment_status"]
+                        missing_fields = [field for field in required_fields if field not in premium]
+                        if missing_fields:
+                            self.log_result("premium_management", "Premium Structure Validation", 
+                                          False, f"Missing fields: {missing_fields}")
+                        else:
+                            self.log_result("premium_management", "Premium Structure Validation", True)
+                            
+                        # Validate auto-generated schedule
+                        if len(premiums) >= 5:  # 5-year policy should have 5 yearly premiums
+                            self.log_result("premium_management", "Premium Schedule Auto-Generation", True)
+                        else:
+                            self.log_result("premium_management", "Premium Schedule Auto-Generation", 
+                                          False, f"Expected 5+ premiums, got {len(premiums)}")
+                    else:
+                        self.log_result("premium_management", "Get Policy Premiums", 
+                                      False, "No premiums returned")
+                else:
+                    self.log_result("premium_management", "Get Policy Premiums", 
+                                  False, f"Status: {response.status_code}")
+            except Exception as e:
+                self.log_result("premium_management", "Get Policy Premiums", False, str(e))
+
+        # Test 2: Mark Premium as Paid
+        if self.test_premium_id:
+            try:
+                response = requests.put(f"{self.base_url}/premiums/{self.test_premium_id}/pay", 
+                                      headers=self.headers, timeout=10)
+                if response.status_code == 200:
+                    result = response.json()
+                    if "message" in result and "paid" in result["message"].lower():
+                        self.log_result("premium_management", "Mark Premium as Paid", True)
+                    else:
+                        self.log_result("premium_management", "Mark Premium as Paid", 
+                                      False, "Unexpected response format")
+                else:
+                    self.log_result("premium_management", "Mark Premium as Paid", 
+                                  False, f"Status: {response.status_code}")
+            except Exception as e:
+                self.log_result("premium_management", "Mark Premium as Paid", False, str(e))
+
+        # Test 3: Verify Premium Payment Status
+        if self.test_policy_id:
+            try:
+                response = requests.get(f"{self.base_url}/policies/{self.test_policy_id}/premiums", 
+                                      headers=self.headers, timeout=10)
+                if response.status_code == 200:
+                    premiums = response.json()
+                    paid_premium = next((p for p in premiums if p["id"] == self.test_premium_id), None)
+                    if paid_premium and paid_premium["payment_status"] == "paid":
+                        self.log_result("premium_management", "Verify Payment Status Update", True)
+                    else:
+                        self.log_result("premium_management", "Verify Payment Status Update", 
+                                      False, "Payment status not updated")
+                else:
+                    self.log_result("premium_management", "Verify Payment Status Update", 
+                                  False, f"Status: {response.status_code}")
+            except Exception as e:
+                self.log_result("premium_management", "Verify Payment Status Update", False, str(e))
+
+    def test_dashboard_api(self):
+        """Test Dashboard API with Statistics"""
+        print("\n📊 Testing Dashboard API...")
+        
+        try:
+            response = requests.get(f"{self.base_url}/dashboard", headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                dashboard = response.json()
+                
+                # Test dashboard structure
+                required_fields = ["total_policies", "active_policies", "upcoming_premiums", 
+                                 "overdue_premiums", "policies"]
+                missing_fields = [field for field in required_fields if field not in dashboard]
+                if missing_fields:
+                    self.log_result("dashboard", "Dashboard Structure", 
+                                  False, f"Missing fields: {missing_fields}")
+                else:
+                    self.log_result("dashboard", "Dashboard Structure", True)
+
+                # Test statistics calculation
+                if dashboard["total_policies"] >= 1:
+                    self.log_result("dashboard", "Policy Count Statistics", True)
+                else:
+                    self.log_result("dashboard", "Policy Count Statistics", 
+                                  False, "No policies counted")
+
+                # Test upcoming premiums
+                if "upcoming_payments" in dashboard and isinstance(dashboard["upcoming_payments"], list):
+                    self.log_result("dashboard", "Upcoming Premiums Data", True)
+                else:
+                    self.log_result("dashboard", "Upcoming Premiums Data", 
+                                  False, "Missing or invalid upcoming_payments")
+
+                # Test overdue premiums
+                if "overdue_payments" in dashboard and isinstance(dashboard["overdue_payments"], list):
+                    self.log_result("dashboard", "Overdue Premiums Data", True)
+                else:
+                    self.log_result("dashboard", "Overdue Premiums Data", 
+                                  False, "Missing or invalid overdue_payments")
+
+                # Test policies list
+                if isinstance(dashboard["policies"], list) and len(dashboard["policies"]) > 0:
+                    self.log_result("dashboard", "Policies List in Dashboard", True)
+                else:
+                    self.log_result("dashboard", "Policies List in Dashboard", 
+                                  False, "No policies in dashboard")
+
+            else:
+                self.log_result("dashboard", "Dashboard API Response", 
+                              False, f"Status: {response.status_code}")
+        except Exception as e:
+            self.log_result("dashboard", "Dashboard API Response", False, str(e))
+
+    def test_notification_system(self):
+        """Test Notification System APIs"""
+        print("\n🔔 Testing Notification System...")
+        
+        # Test 1: Get Notification Preferences
+        try:
+            response = requests.get(f"{self.base_url}/notifications/preferences", 
+                                  headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                prefs = response.json()
+                required_fields = ["days_before_due", "grace_period_reminders", "browser_notifications"]
+                missing_fields = [field for field in required_fields if field not in prefs]
+                if missing_fields:
+                    self.log_result("notifications", "Get Notification Preferences", 
+                                  False, f"Missing fields: {missing_fields}")
+                else:
+                    self.log_result("notifications", "Get Notification Preferences", True)
+            else:
+                self.log_result("notifications", "Get Notification Preferences", 
+                              False, f"Status: {response.status_code}")
+        except Exception as e:
+            self.log_result("notifications", "Get Notification Preferences", False, str(e))
+
+        # Test 2: Update Notification Preferences
+        update_prefs = {
+            "days_before_due": [14, 7, 3, 1],
+            "grace_period_reminders": True,
+            "browser_notifications": True
+        }
+        try:
+            response = requests.put(f"{self.base_url}/notifications/preferences", 
+                                  json=update_prefs, headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                updated_prefs = response.json()
+                if updated_prefs["days_before_due"] == [14, 7, 3, 1]:
+                    self.log_result("notifications", "Update Notification Preferences", True)
+                else:
+                    self.log_result("notifications", "Update Notification Preferences", 
+                                  False, "Preferences not updated correctly")
+            else:
+                self.log_result("notifications", "Update Notification Preferences", 
+                              False, f"Status: {response.status_code}")
+        except Exception as e:
+            self.log_result("notifications", "Update Notification Preferences", False, str(e))
+
+        # Test 3: Get Pending Notifications
+        try:
+            response = requests.get(f"{self.base_url}/notifications/pending", 
+                                  headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                notifications = response.json()
+                if isinstance(notifications, list):
+                    self.log_result("notifications", "Get Pending Notifications", True)
+                    
+                    # If there are notifications, validate structure
+                    if len(notifications) > 0:
+                        notification = notifications[0]
+                        required_fields = ["id", "type", "title", "message", "policy_id"]
+                        missing_fields = [field for field in required_fields if field not in notification]
+                        if missing_fields:
+                            self.log_result("notifications", "Notification Structure", 
+                                          False, f"Missing fields: {missing_fields}")
+                        else:
+                            self.log_result("notifications", "Notification Structure", True)
+                else:
+                    self.log_result("notifications", "Get Pending Notifications", 
+                                  False, "Invalid response format")
+            else:
+                self.log_result("notifications", "Get Pending Notifications", 
+                              False, f"Status: {response.status_code}")
+        except Exception as e:
+            self.log_result("notifications", "Get Pending Notifications", False, str(e))
+
+    def cleanup_test_data(self):
+        """Clean up test data"""
+        print("\n🧹 Cleaning up test data...")
+        if self.test_policy_id:
+            try:
+                response = requests.delete(f"{self.base_url}/policies/{self.test_policy_id}", 
+                                         headers=self.headers, timeout=10)
+                if response.status_code == 200:
+                    print("✅ Test policy deleted successfully")
+                else:
+                    print(f"⚠️ Failed to delete test policy: {response.status_code}")
+            except Exception as e:
+                print(f"⚠️ Error during cleanup: {str(e)}")
+
+    def print_summary(self):
+        """Print test summary"""
+        print("\n" + "="*60)
+        print("🏁 POLICYPAL BACKEND TEST SUMMARY")
+        print("="*60)
+        
+        total_passed = sum(category["passed"] for category in self.results.values())
+        total_failed = sum(category["failed"] for category in self.results.values())
+        total_tests = total_passed + total_failed
+        
+        print(f"Total Tests: {total_tests}")
+        print(f"Passed: {total_passed}")
+        print(f"Failed: {total_failed}")
+        print(f"Success Rate: {(total_passed/total_tests*100):.1f}%" if total_tests > 0 else "0%")
+        
+        print("\nDetailed Results:")
+        for category, results in self.results.items():
+            category_name = category.replace("_", " ").title()
+            print(f"\n{category_name}:")
+            print(f"  ✅ Passed: {results['passed']}")
+            print(f"  ❌ Failed: {results['failed']}")
+            
+            if results["errors"]:
+                print("  Errors:")
+                for error in results["errors"]:
+                    print(f"    • {error}")
+        
+        return total_failed == 0
+
+    def run_all_tests(self):
+        """Run all backend tests"""
+        print("🚀 Starting PolicyPal Backend API Tests...")
+        print(f"Testing against: {self.base_url}")
+        
+        # Check API health first
+        if not self.test_api_health():
+            print("❌ API is not accessible. Aborting tests.")
+            return False
+        
+        # Run all test suites
+        self.test_policy_crud_operations()
+        self.test_premium_management()
+        self.test_dashboard_api()
+        self.test_notification_system()
+        
+        # Cleanup
+        self.cleanup_test_data()
+        
+        # Print summary
+        return self.print_summary()
+
+if __name__ == "__main__":
+    tester = PolicyPalTester()
+    success = tester.run_all_tests()
+    exit(0 if success else 1)
