@@ -7,7 +7,7 @@ Tests all backend APIs for the Policy Management & Premium Reminder system
 import requests
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import time
 
 # Configuration
