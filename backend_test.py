@@ -558,6 +558,9 @@ class PolicyPalTester:
         self.test_dashboard_api()
         self.test_notification_system()
         
+        # Run the specific bug test
+        self.test_premium_tracking_bug()
+        
         # Cleanup
         self.cleanup_test_data()
         
