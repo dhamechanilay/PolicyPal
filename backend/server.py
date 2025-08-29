@@ -422,7 +422,7 @@ async def get_pending_notifications():
         
         if should_notify:
             # Get policy details
-            policy = await db.policies.find_one({"id": premium["policy_id"]})
+            policy = await db.policies.find_one({"id": premium["policy_id"]}, {"_id": 0})
             if policy:
                 notifications.append({
                     "id": str(uuid.uuid4()),
