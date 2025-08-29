@@ -614,6 +614,7 @@ function App() {
                 onEdit={handleEditPolicy}
                 onDelete={handleDeletePolicy}
                 onPaymentClick={handlePaymentClick}
+                onViewPremiums={handleViewPremiums}
               />
             ))}
           </div>
