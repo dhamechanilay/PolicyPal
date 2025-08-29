@@ -290,7 +290,7 @@ async def get_dashboard():
             "policy_id": policy["id"],
             "payment_status": PaymentStatus.PENDING,
             "due_date": {"$gte": now.isoformat()}
-        }, sort=[("due_date", 1)])  # Get earliest unpaid premium
+        }, {"_id": 0}, sort=[("due_date", 1)])  # Get earliest unpaid premium
         
         # Get overdue premium for this policy (if any)
         overdue_premium = await db.premium_schedules.find_one({
