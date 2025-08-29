@@ -235,7 +235,7 @@ async def delete_policy(policy_id: str):
 # Premium Routes
 @api_router.get("/policies/{policy_id}/premiums", response_model=List[PremiumSchedule])
 async def get_policy_premiums(policy_id: str):
-    premiums = await db.premium_schedules.find({"policy_id": policy_id}).to_list(1000)
+    premiums = await db.premium_schedules.find({"policy_id": policy_id}, {"_id": 0}).to_list(1000)
     return [PremiumSchedule(**premium) for premium in premiums]
 
 @api_router.put("/premiums/{premium_id}/pay")
