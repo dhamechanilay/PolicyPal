@@ -289,6 +289,173 @@ class PolicyPalTester:
         except Exception as e:
             self.log_result("dashboard", "Dashboard API Response", False, str(e))
 
+    def test_enhanced_payment_information(self):
+        """Test Enhanced Payment Information Feature in Dashboard API"""
+        print("\n💳 Testing Enhanced Payment Information Feature...")
+        
+        test_policies = []
+        
+        try:
+            # Test Scenario 1: Create policy with upcoming payment (due_soon status)
+            upcoming_policy_data = {
+                "policy_number": "UPCOMING-2025-001",
+                "provider": "Future Insurance Ltd",
+                "start_date": (datetime.now() - timedelta(days=360)).isoformat(),  # Started ~1 year ago
+                "end_date": (datetime.now() + timedelta(days=1095)).isoformat(),   # Ends in 3 years
+                "premium_frequency": "yearly",
+                "premium_amount": 45000.0,
+                "grace_period_days": 30,
+                "payment_portal_url": "https://future-insurance.com/pay"
+            }
+            
+            response = requests.post(f"{self.base_url}/policies", 
+                                   json=upcoming_policy_data, headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                upcoming_policy = response.json()
+                test_policies.append(upcoming_policy["id"])
+                self.log_result("dashboard", "Create Policy for Due Soon Test", True)
+            else:
+                self.log_result("dashboard", "Create Policy for Due Soon Test", 
+                              False, f"Status: {response.status_code}")
+                
+            # Test Scenario 2: Create policy with overdue payment (in_grace_period status)
+            overdue_policy_data = {
+                "policy_number": "OVERDUE-2024-001", 
+                "provider": "Grace Period Insurance Co",
+                "start_date": (datetime.now() - timedelta(days=400)).isoformat(),  # Started over a year ago
+                "end_date": (datetime.now() + timedelta(days=1000)).isoformat(),   # Still active
+                "premium_frequency": "yearly",
+                "premium_amount": 35000.0,
+                "grace_period_days": 45,  # Longer grace period
+                "payment_portal_url": "https://grace-insurance.com/pay"
+            }
+            
+            response = requests.post(f"{self.base_url}/policies", 
+                                   json=overdue_policy_data, headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                overdue_policy = response.json()
+                test_policies.append(overdue_policy["id"])
+                self.log_result("dashboard", "Create Policy for Grace Period Test", True)
+            else:
+                self.log_result("dashboard", "Create Policy for Grace Period Test", 
+                              False, f"Status: {response.status_code}")
+            
+            # Wait a moment for data to be processed
+            time.sleep(2)
+            
+            # Test Enhanced Dashboard Response
+            response = requests.get(f"{self.base_url}/dashboard", headers=self.headers, timeout=10)
+            if response.status_code == 200:
+                dashboard = response.json()
+                
+                # Verify enhanced policies structure
+                if "policies" in dashboard and isinstance(dashboard["policies"], list):
+                    enhanced_policies = dashboard["policies"]
+                    
+                    # Find our test policies
+                    test_policy_data = [p for p in enhanced_policies if p["id"] in test_policies]
+                    
+                    if len(test_policy_data) >= 2:
+                        self.log_result("dashboard", "Enhanced Policies Retrieved", True)
+                        
+                        # Test payment_info structure for each policy
+                        for policy in test_policy_data:
+                            if "payment_info" in policy:
+                                payment_info = policy["payment_info"]
+                                
+                                # Verify required payment_info fields
+                                required_payment_fields = [
+                                    "next_payment_date", "next_payment_amount", "grace_period_days",
+                                    "absolute_deadline", "days_until_due", "days_until_deadline", 
+                                    "payment_status", "is_in_grace_period"
+                                ]
+                                
+                                missing_payment_fields = [field for field in required_payment_fields 
+                                                        if field not in payment_info]
+                                
+                                if not missing_payment_fields:
+                                    self.log_result("dashboard", f"Payment Info Structure - {policy['policy_number']}", True)
+                                    
+                                    # Test payment status values
+                                    valid_statuses = ["current", "due_soon", "in_grace_period", "lapsed"]
+                                    if payment_info["payment_status"] in valid_statuses:
+                                        self.log_result("dashboard", f"Payment Status Valid - {policy['policy_number']}", True)
+                                    else:
+                                        self.log_result("dashboard", f"Payment Status Valid - {policy['policy_number']}", 
+                                                      False, f"Invalid status: {payment_info['payment_status']}")
+                                    
+                                    # Test absolute deadline calculation
+                                    if payment_info["next_payment_date"] and payment_info["absolute_deadline"]:
+                                        try:
+                                            next_payment = datetime.fromisoformat(payment_info["next_payment_date"].replace('Z', '+00:00'))
+                                            absolute_deadline = datetime.fromisoformat(payment_info["absolute_deadline"].replace('Z', '+00:00'))
+                                            grace_days = payment_info["grace_period_days"]
+                                            
+                                            expected_deadline = next_payment + timedelta(days=grace_days)
+                                            
+                                            # Allow for small time differences (within 1 day)
+                                            time_diff = abs((absolute_deadline - expected_deadline).total_seconds())
+                                            if time_diff <= 86400:  # 24 hours in seconds
+                                                self.log_result("dashboard", f"Absolute Deadline Calculation - {policy['policy_number']}", True)
+                                            else:
+                                                self.log_result("dashboard", f"Absolute Deadline Calculation - {policy['policy_number']}", 
+                                                              False, f"Deadline mismatch: expected {expected_deadline}, got {absolute_deadline}")
+                                        except Exception as e:
+                                            self.log_result("dashboard", f"Absolute Deadline Calculation - {policy['policy_number']}", 
+                                                          False, f"Date parsing error: {str(e)}")
+                                    
+                                    # Test days calculation consistency
+                                    if (payment_info["days_until_due"] is not None and 
+                                        payment_info["days_until_deadline"] is not None):
+                                        
+                                        days_diff = payment_info["days_until_deadline"] - payment_info["days_until_due"]
+                                        expected_diff = payment_info["grace_period_days"]
+                                        
+                                        if abs(days_diff - expected_diff) <= 1:  # Allow 1 day tolerance
+                                            self.log_result("dashboard", f"Days Calculation Consistency - {policy['policy_number']}", True)
+                                        else:
+                                            self.log_result("dashboard", f"Days Calculation Consistency - {policy['policy_number']}", 
+                                                          False, f"Days difference mismatch: {days_diff} vs expected {expected_diff}")
+                                    
+                                    # Test grace period logic
+                                    if payment_info["payment_status"] == "in_grace_period":
+                                        if payment_info["is_in_grace_period"]:
+                                            self.log_result("dashboard", f"Grace Period Logic - {policy['policy_number']}", True)
+                                        else:
+                                            self.log_result("dashboard", f"Grace Period Logic - {policy['policy_number']}", 
+                                                          False, "Status is in_grace_period but flag is False")
+                                    
+                                else:
+                                    self.log_result("dashboard", f"Payment Info Structure - {policy['policy_number']}", 
+                                                  False, f"Missing fields: {missing_payment_fields}")
+                            else:
+                                self.log_result("dashboard", f"Payment Info Present - {policy['policy_number']}", 
+                                              False, "No payment_info object found")
+                    else:
+                        self.log_result("dashboard", "Enhanced Policies Retrieved", 
+                                      False, f"Expected 2 test policies, found {len(test_policy_data)}")
+                else:
+                    self.log_result("dashboard", "Enhanced Policies Structure", 
+                                  False, "No policies array in dashboard response")
+            else:
+                self.log_result("dashboard", "Enhanced Dashboard API Response", 
+                              False, f"Status: {response.status_code}")
+                
+        except Exception as e:
+            self.log_result("dashboard", "Enhanced Payment Information Test", False, str(e))
+        
+        finally:
+            # Cleanup test policies
+            for policy_id in test_policies:
+                try:
+                    requests.delete(f"{self.base_url}/policies/{policy_id}", 
+                                  headers=self.headers, timeout=10)
+                except Exception as e:
+                    print(f"⚠️ Failed to cleanup test policy {policy_id}: {str(e)}")
+            
+            if test_policies:
+                print(f"✅ Cleaned up {len(test_policies)} test policies for enhanced payment info tests")
+
     def test_notification_system(self):
         """Test Notification System APIs"""
         print("\n🔔 Testing Notification System...")
