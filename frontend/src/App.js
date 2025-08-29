@@ -532,6 +532,17 @@ function App() {
     window.open(url, '_blank');
   };
 
+  const handleViewPremiums = (policy) => {
+    setSelectedPolicy(policy);
+    setShowPremiumHistory(true);
+  };
+
+  const handleClosePremiumHistory = () => {
+    setShowPremiumHistory(false);
+    setSelectedPolicy(null);
+    fetchData(); // Refresh data when closing to update dashboard
+  };
+
   const handleNotificationClick = (notification) => {
     // Handle notification click - could navigate to specific policy or show details
     console.log('Notification clicked:', notification);
