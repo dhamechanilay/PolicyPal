@@ -197,7 +197,7 @@ async def get_policies():
 
 @api_router.get("/policies/{policy_id}", response_model=Policy)
 async def get_policy(policy_id: str):
-    policy = await db.policies.find_one({"id": policy_id})
+    policy = await db.policies.find_one({"id": policy_id}, {"_id": 0})
     if not policy:
         raise HTTPException(status_code=404, detail="Policy not found")
     return Policy(**policy)
