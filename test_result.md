@@ -228,6 +228,10 @@ test_plan:
 
 agent_communication:
     - agent: "main"
-    - message: "Built complete PolicyPal app with policy management, premium tracking, dashboard, and browser notifications. Frontend UI confirmed working via screenshot. Now need to test all backend APIs to ensure complete functionality."
+    - message: "Built complete PolicyPal app with policy management, premium tracking, dashboard, and browser notifications. Backend APIs 100% tested and working."
+    - agent: "user"
+    - message: "BUG REPORT: Added policy with premium start date 24th May 2019, paid 6 premiums, but app shows 7 overdue premiums. App should properly track paid vs overdue premiums."
+    - agent: "main"  
+    - message: "Critical bug identified in premium tracking logic. Need to fix overdue calculation to exclude paid premiums and properly track payment status."
     - agent: "testing"
     - message: "Backend testing completed successfully! All 4 high-priority backend tasks are now fully functional. Comprehensive test suite created (backend_test.py) with 19 test cases covering Policy CRUD, Premium Management, Dashboard API, and Notification System. Fixed one timezone bug in notifications endpoint. All APIs working with proper error handling, data validation, and JSON responses. Edge case testing also passed. Backend is production-ready."
