@@ -387,10 +387,19 @@ class PolicyPalTester:
                                     # Test absolute deadline calculation
                                     if payment_info["next_payment_date"] and payment_info["absolute_deadline"]:
                                         try:
-                                            next_payment = datetime.fromisoformat(payment_info["next_payment_date"].replace('Z', '+00:00'))
-                                            absolute_deadline = datetime.fromisoformat(payment_info["absolute_deadline"].replace('Z', '+00:00'))
-                                            grace_days = payment_info["grace_period_days"]
+                                            next_payment_str = payment_info["next_payment_date"].replace('Z', '+00:00')
+                                            absolute_deadline_str = payment_info["absolute_deadline"].replace('Z', '+00:00')
                                             
+                                            next_payment = datetime.fromisoformat(next_payment_str)
+                                            absolute_deadline = datetime.fromisoformat(absolute_deadline_str)
+                                            
+                                            # Ensure both datetimes have timezone info
+                                            if next_payment.tzinfo is None:
+                                                next_payment = next_payment.replace(tzinfo=timezone.utc)
+                                            if absolute_deadline.tzinfo is None:
+                                                absolute_deadline = absolute_deadline.replace(tzinfo=timezone.utc)
+                                            
+                                            grace_days = payment_info["grace_period_days"]
                                             expected_deadline = next_payment + timedelta(days=grace_days)
                                             
                                             # Allow for small time differences (within 1 day)
