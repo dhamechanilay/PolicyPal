@@ -364,7 +364,7 @@ async def get_dashboard():
 # Notification Routes
 @api_router.get("/notifications/preferences", response_model=NotificationPreferences)
 async def get_notification_preferences():
-    prefs = await db.notification_preferences.find_one()
+    prefs = await db.notification_preferences.find_one({}, {"_id": 0})
     if not prefs:
         # Create default preferences
         default_prefs = NotificationPreferences()
