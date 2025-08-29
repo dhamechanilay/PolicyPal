@@ -260,7 +260,7 @@ async def mark_premium_paid(premium_id: str):
 @api_router.get("/dashboard")
 async def get_dashboard():
     # Get all policies
-    policies = await db.policies.find().to_list(1000)
+    policies = await db.policies.find({}, {"_id": 0}).to_list(1000)
     
     # Get all upcoming premiums (next 30 days)
     now = datetime.now(timezone.utc)
