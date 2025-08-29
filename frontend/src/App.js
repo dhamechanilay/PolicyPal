@@ -402,10 +402,69 @@ const PolicyCard = ({ policy, onEdit, onDelete, onPaymentClick, onViewPremiums }
         </div>
       </div>
 
-      {daysUntilEnd > 0 && (
-        <div className="mb-4 p-2 bg-yellow-50 rounded-md">
-          <p className="text-sm text-yellow-800">
-            ⏱️ {daysUntilEnd} days until maturity
+      {/* Next Payment Information */}
+      {paymentInfo.next_payment_date && (
+        <div className={`mb-4 p-3 rounded-lg border-2 ${getPaymentStatusColor(paymentInfo.payment_status)}`}>
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="font-semibold text-sm flex items-center">
+              {getPaymentStatusIcon(paymentInfo.payment_status)}
+              <span className="ml-1">Next Payment</span>
+            </h4>
+            <span className="text-xs font-medium">
+              {paymentInfo.payment_status === 'current' && 'Current'}
+              {paymentInfo.payment_status === 'due_soon' && `Due in ${paymentInfo.days_until_due} days`}
+              {paymentInfo.payment_status === 'in_grace_period' && 'Grace Period'}
+              {paymentInfo.payment_status === 'lapsed' && 'Lapsed'}
+            </span>
+          </div>
+          
+          <div className="space-y-1 text-sm">
+            <div className="flex justify-between">
+              <span>Due Date:</span>
+              <span className="font-medium">{formatDate(paymentInfo.next_payment_date)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Amount:</span>
+              <span className="font-medium">₹{paymentInfo.next_payment_amount?.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Grace Period:</span>
+              <span className="font-medium">{paymentInfo.grace_period_days} days</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span>Final Deadline:</span>
+              <span className="font-medium text-red-600">{formatDate(paymentInfo.absolute_deadline)}</span>
+            </div>
+            
+            {paymentInfo.is_in_grace_period && (
+              <div className="mt-2 p-2 bg-orange-50 rounded text-xs text-orange-800">
+                ⚠️ You're in the grace period! Pay before deadline to avoid policy lapse.
+                <br />
+                <strong>{paymentInfo.days_until_deadline} days remaining</strong>
+              </div>
+            )}
+            
+            {paymentInfo.payment_status === 'due_soon' && paymentInfo.days_until_due <= 3 && (
+              <div className="mt-2 p-2 bg-yellow-50 rounded text-xs text-yellow-800">
+                ⏰ Payment due very soon! Consider paying early to avoid late fees.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!paymentInfo.next_payment_date && daysUntilEnd > 0 && (
+        <div className="mb-4 p-2 bg-green-50 rounded-md">
+          <p className="text-sm text-green-800">
+            ✅ All premiums paid! Policy active until {formatDate(policy.end_date)}
+          </p>
+        </div>
+      )}
+
+      {daysUntilEnd > 0 && daysUntilEnd <= 90 && (
+        <div className="mb-4 p-2 bg-blue-50 rounded-md">
+          <p className="text-sm text-blue-800">
+            ℹ️ {daysUntilEnd} days until maturity
           </p>
         </div>
       )}
