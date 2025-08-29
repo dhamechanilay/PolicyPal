@@ -205,7 +205,7 @@ async def get_policy(policy_id: str):
 @api_router.put("/policies/{policy_id}", response_model=Policy)
 async def update_policy(policy_id: str, policy_update: PolicyUpdate):
     # Get existing policy
-    existing_policy = await db.policies.find_one({"id": policy_id})
+    existing_policy = await db.policies.find_one({"id": policy_id}, {"_id": 0})
     if not existing_policy:
         raise HTTPException(status_code=404, detail="Policy not found")
     
@@ -217,7 +217,7 @@ async def update_policy(policy_id: str, policy_update: PolicyUpdate):
     await db.policies.update_one({"id": policy_id}, {"$set": update_data})
     
     # Get updated policy
-    updated_policy = await db.policies.find_one({"id": policy_id})
+    updated_policy = await db.policies.find_one({"id": policy_id}, {"_id": 0})
     return Policy(**updated_policy)
 
 @api_router.delete("/policies/{policy_id}")
