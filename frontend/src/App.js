@@ -628,6 +628,13 @@ function App() {
           onCancel={() => setShowPolicyForm(false)}
         />
       )}
+
+      {showPremiumHistory && selectedPolicy && (
+        <PremiumHistory
+          policy={selectedPolicy}
+          onClose={handleClosePremiumHistory}
+        />
+      )}
     </div>
   );
 }
