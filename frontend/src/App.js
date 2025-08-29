@@ -382,12 +382,18 @@ const PolicyCard = ({ policy, onEdit, onDelete, onPaymentClick, onViewPremiums }
       )}
 
       <div className="flex space-x-2">
+        <button
+          onClick={() => onViewPremiums(policy)}
+          className="flex-1 bg-purple-600 text-white py-2 px-4 rounded-md hover:bg-purple-700 transition text-sm"
+        >
+          📅 Premium History
+        </button>
         {policy.payment_portal_url && (
           <button
             onClick={() => onPaymentClick(policy.payment_portal_url)}
-            className="flex-1 bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition text-sm"
+            className="bg-green-600 text-white py-2 px-4 rounded-md hover:bg-green-700 transition text-sm"
           >
-            💳 Pay Premium
+            💳 Pay
           </button>
         )}
         <button
