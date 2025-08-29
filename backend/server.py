@@ -319,6 +319,9 @@ async def get_pending_notifications():
     
     for premium in pending_premiums:
         due_date = datetime.fromisoformat(premium["due_date"])
+        # Ensure both datetimes have the same timezone awareness
+        if due_date.tzinfo is None:
+            due_date = due_date.replace(tzinfo=timezone.utc)
         days_until_due = (due_date - now).days
         
         # Check if we should send notification
