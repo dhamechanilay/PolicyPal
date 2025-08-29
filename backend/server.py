@@ -192,7 +192,7 @@ async def create_policy(policy_data: PolicyCreate):
 
 @api_router.get("/policies", response_model=List[Policy])
 async def get_policies():
-    policies = await db.policies.find().to_list(1000)
+    policies = await db.policies.find({}, {"_id": 0}).to_list(1000)
     return [Policy(**policy) for policy in policies]
 
 @api_router.get("/policies/{policy_id}", response_model=Policy)
