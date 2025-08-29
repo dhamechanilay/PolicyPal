@@ -272,7 +272,7 @@ async def get_dashboard():
             "$lte": next_month.isoformat()
         },
         "payment_status": PaymentStatus.PENDING
-    }).to_list(1000)
+    }, {"_id": 0}).to_list(1000)
     
     # Get overdue premiums
     overdue_premiums = await db.premium_schedules.find({
