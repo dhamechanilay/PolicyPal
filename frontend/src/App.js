@@ -200,8 +200,125 @@ const PolicyForm = ({ policy, onSave, onCancel }) => {
   );
 };
 
+// Premium History Component
+const PremiumHistory = ({ policy, onClose }) => {
+  const [premiums, setPremiums] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchPremiums();
+  }, []);
+
+  const fetchPremiums = async () => {
+    try {
+      const response = await axios.get(`${API}/policies/${policy.id}/premiums`);
+      setPremiums(response.data);
+    } catch (error) {
+      console.error('Error fetching premiums:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const markPremiumPaid = async (premiumId) => {
+    try {
+      await axios.put(`${API}/premiums/${premiumId}/pay`);
+      fetchPremiums(); // Refresh the list
+      // Also refresh parent component data
+      window.location.reload();
+    } catch (error) {
+      console.error('Error marking premium as paid:', error);
+      alert('Error updating payment status');
+    }
+  };
+
+  const formatDate = (dateString) => {
+    return new Date(dateString).toLocaleDateString('en-IN');
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'paid': return 'bg-green-100 text-green-800';
+      case 'pending': return 'bg-yellow-100 text-yellow-800';
+      case 'overdue': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const getPremiumStatus = (premium) => {
+    if (premium.payment_status === 'paid') return 'paid';
+    const dueDate = new Date(premium.due_date);
+    const now = new Date();
+    return dueDate < now ? 'overdue' : 'pending';
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg p-6 w-full max-w-4xl max-h-screen overflow-y-auto">
+        <div className="flex justify-between items-center mb-4">
+          <h2 className="text-xl font-bold">Premium History - {policy.provider}</h2>
+          <button
+            onClick={onClose}
+            className="text-gray-500 hover:text-gray-700 text-2xl"
+          >
+            ×
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="text-center py-8">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+            <p className="mt-2 text-gray-600">Loading premiums...</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {premiums.map((premium) => {
+              const status = getPremiumStatus(premium);
+              return (
+                <div key={premium.id} className="border rounded-lg p-4 flex justify-between items-center">
+                  <div className="flex-1">
+                    <div className="flex items-center space-x-4">
+                      <div>
+                        <p className="font-medium">Due: {formatDate(premium.due_date)}</p>
+                        <p className="text-sm text-gray-600">Amount: ₹{premium.amount.toLocaleString()}</p>
+                        {premium.paid_date && (
+                          <p className="text-sm text-green-600">Paid: {formatDate(premium.paid_date)}</p>
+                        )}
+                      </div>
+                      <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(status)}`}>
+                        {status.charAt(0).toUpperCase() + status.slice(1)}
+                      </span>
+                    </div>
+                  </div>
+                  {status !== 'paid' && (
+                    <button
+                      onClick={() => markPremiumPaid(premium.id)}
+                      className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition text-sm"
+                    >
+                      Mark as Paid
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="mt-6 p-4 bg-blue-50 rounded-lg">
+          <h3 className="font-medium text-blue-900 mb-2">💡 Payment History Tips:</h3>
+          <ul className="text-sm text-blue-800 space-y-1">
+            <li>• Click "Mark as Paid" for premiums you've already paid</li>
+            <li>• This will update your dashboard and reduce overdue count</li>
+            <li>• Green = Paid, Yellow = Upcoming, Red = Overdue</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // Policy Card Component
-const PolicyCard = ({ policy, onEdit, onDelete, onPaymentClick }) => {
+const PolicyCard = ({ policy, onEdit, onDelete, onPaymentClick, onViewPremiums }) => {
   const getStatusColor = (status) => {
     switch (status) {
       case 'active': return 'bg-green-100 text-green-800';
